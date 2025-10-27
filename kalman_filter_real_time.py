@@ -29,9 +29,9 @@ cap = cv2.VideoCapture(0)
 measured_pts = []
 predicted_pts = []
 
-# Define the red color to track
-lower_color = np.array([0, 150, 70])
-upper_color = np.array([10, 255, 255])
+# Define the trarget color to track (in this case green)
+lower_color = np.array([30, 60, 60])
+upper_color = np.array([85, 255, 255])
 
 while True:
     # Take a picture (frame) from the camera.
@@ -42,14 +42,14 @@ while True:
     # Convert the original color type to HSV
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
 
-    # Find only red parts of the picture.
+    # Find only green parts of the picture.
     mask = cv2.inRange(hsv, lower_color, upper_color)
 
-    # Find the shapes (outlines) of red things.
+    # Find the shapes (outlines) of green things.
     contours, _ = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
 
     if contours:
-        # Pick the biggest red shape (so it tracks one thing).
+        # Pick the biggest green shape (so it tracks one thing).
         c = max(contours, key=cv2.contourArea)
         (x, y, w, h) = cv2.boundingRect(c)
         cx, cy = x + w // 2, y + h // 2  # center point of red object
@@ -62,7 +62,7 @@ while True:
 
     # The model will predict where the object will move next.
     predicted = kalman.predict()
-    px, py = int(predicted[0]), int(predicted[1])
+    px, py = int(predicted[0, 0]), int(predicted[1, 0])
     predicted_pts.append((px, py))
     cv2.circle(frame, (px, py), 5, (0, 255, 0), -1)  # draw green dot
 
@@ -74,7 +74,7 @@ while True:
 
     # Write a label to explain the colors.
     cv2.putText(frame, 'Red = Measured | Green = Kalman Predicted',
-                (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+                (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
     cv2.imshow("Kalman Filter Motion Tracking", frame)
 
     # Press ESC key to stop the program.
@@ -87,7 +87,12 @@ cv2.destroyAllWindows()
 
 # Show a graph of real vs predicted movement.
 if measured_pts and predicted_pts:
-    time = range(len(measured_pts))
+    min_len = min(len(measured_pts), len(predicted_pts))
+    measured_pts = measured_pts[:min_len]
+    predicted_pts = predicted_pts[:min_len]
+
+    time = range(min_len)
+
     measured_x, measured_y = zip(*measured_pts)
     predicted_x, predicted_y = zip(*predicted_pts)
     # plt.figure()
